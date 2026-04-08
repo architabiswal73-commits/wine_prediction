@@ -1,0 +1,241 @@
+import pandas as pd
+import numpy as np
+from sklearn.model_selection import train_test_split, GridSearchCV
+from sklearn.preprocessing import StandardScaler, LabelEncoder
+from sklearn.metrics import classification_report, accuracy_score
+from sklearn.linear_model import LogisticRegression
+from sklearn.naive_bayes import GaussianNB
+import xgboost as xgb
+import joblib
+import torch
+import torch.nn as nn
+from torch.utils.data import DataLoader, TensorDataset
+import matplotlib.pyplot as plt
+import seaborn as sns
+import plotext as plt_text
+
+# Load the dataset
+df = pd.read_csv('winequality-red.csv')
+
+# Data Cleaning
+print("Original dataset shape:", df.shape)
+print("Missing values per column:")
+print(df.isnull().sum())
+
+# Remove duplicates
+df = df.drop_duplicates()
+print("After removing duplicates:", df.shape)
+
+# Check for outliers (optional: cap extreme values for certain features)
+# For example, cap residual sugar at 99th percentile
+upper_limit = df['residual sugar'].quantile(0.99)
+df['residual sugar'] = np.where(df['residual sugar'] > upper_limit, upper_limit, df['residual sugar'])
+
+# Ensure quality is integer
+df['quality'] = df['quality'].astype(int)
+
+# Add synthetic labels for additional predictions
+df['taste'] = np.where(df['residual sugar'] > 2, 'sweet', 'dry')
+df['alcohol_label'] = pd.cut(df['alcohol'], bins=[0, 10, 12, 20], labels=['low', 'medium', 'high'])
+df['flavor'] = np.random.choice(['grape', 'berry', 'citrus', 'apple'], size=len(df))
+df['age'] = np.random.randint(1, 21, size=len(df))
+
+print("Data cleaning and synthetic labels added.")
+
+# EDA
+print("\n--- Exploratory Data Analysis ---")
+print("\nSummary Statistics:")
+print(df.describe())
+
+# Correlation matrix (only numeric columns)
+numeric_df = df.select_dtypes(include=[np.number])
+corr = numeric_df.corr()
+print("\nCorrelation with quality:")
+print(corr['quality'].sort_values(ascending=False))
+
+# Plot distribution of quality
+plt.figure(figsize=(8,6))
+sns.countplot(x='quality', data=df)
+plt.title('Distribution of Wine Quality')
+plt.savefig('quality_distribution.png')
+print("Quality distribution plot saved as 'quality_distribution.png'")
+
+# Display in terminal
+quality_counts = df['quality'].value_counts().sort_index()
+plt_text.bar(list(quality_counts.index), list(quality_counts.values))
+plt_text.title('Distribution of Wine Quality')
+plt_text.show()
+print("Displayed quality distribution in terminal.")
+
+# Correlation heatmap
+plt.figure(figsize=(12,10))
+sns.heatmap(numeric_df.corr(), annot=True, cmap='coolwarm', fmt='.2f')
+plt.title('Correlation Heatmap')
+plt.savefig('correlation_heatmap.png')
+print("Correlation heatmap saved as 'correlation_heatmap.png'")
+
+print("EDA completed.")
+
+# Define Deep Learning Model
+class WineClassifier(nn.Module):
+    def __init__(self, input_size, num_classes):
+        super(WineClassifier, self).__init__()
+        self.fc1 = nn.Linear(input_size, 64)
+        self.fc2 = nn.Linear(64, 32)
+        self.fc3 = nn.Linear(32, num_classes)
+        self.dropout = nn.Dropout(0.2)
+    
+    def forward(self, x):
+        x = torch.relu(self.fc1(x))
+        x = self.dropout(x)
+        x = torch.relu(self.fc2(x))
+        x = self.dropout(x)
+        x = self.fc3(x)
+        return x
+
+# Model Training - Classification
+print("\n--- Model Training ---")
+
+features = ['fixed acidity', 'volatile acidity', 'citric acid', 'residual sugar', 'chlorides',
+            'free sulfur dioxide', 'total sulfur dioxide', 'density', 'pH', 'sulphates', 'alcohol']
+target = 'quality'
+
+X = df[features]
+y = df[target]
+
+# Encode labels
+le = LabelEncoder()
+y_encoded = le.fit_transform(y)
+
+X_train, X_test, y_train, y_test = train_test_split(X, y_encoded, test_size=0.2, random_state=42, stratify=y_encoded)
+
+# Scale for LR and XGB
+scaler = StandardScaler()
+X_train_scaled = scaler.fit_transform(X_train)
+X_test_scaled = scaler.transform(X_test)
+
+models = {
+    'XGBoost': (xgb.XGBClassifier(objective='multi:softmax', num_class=len(le.classes_), random_state=42), 
+                {'n_estimators': [50, 100], 'max_depth': [3, 6], 'learning_rate': [0.1, 0.2]}),
+    'Logistic Regression': (LogisticRegression(random_state=42), 
+                            {'C': [0.1, 1, 10], 'max_iter': [1000]}),
+    'Naive Bayes': (GaussianNB(), 
+                    {'var_smoothing': [1e-9, 1e-8, 1e-7]})
+}
+
+for name, (model, param_grid) in models.items():
+    print(f"\n{name} Tuning:")
+    grid = GridSearchCV(model, param_grid, cv=5, scoring='accuracy', n_jobs=-1)
+    
+    if name in ['XGBoost', 'Logistic Regression']:
+        grid.fit(X_train_scaled, y_train)
+        best_model = grid.best_estimator_
+        y_pred_encoded = best_model.predict(X_test_scaled)
+    else:
+        grid.fit(X_train, y_train)
+        best_model = grid.best_estimator_
+        y_pred_encoded = best_model.predict(X_test)
+    
+    print(f"Best Params: {grid.best_params_}")
+    print(f"CV Accuracy: {grid.best_score_:.4f}")
+    
+    y_pred = le.inverse_transform(y_pred_encoded)
+    y_test_original = le.inverse_transform(y_test)
+    
+    acc = accuracy_score(y_test_original, y_pred)
+    print(f"Test Accuracy: {acc:.4f}")
+    print(classification_report(y_test_original, y_pred, zero_division=0))
+    
+    # For XGBoost, print feature importance
+    if name == 'XGBoost':
+        import pandas as pd
+        feature_importance = pd.DataFrame({
+            'feature': features,
+            'importance': best_model.feature_importances_
+        }).sort_values('importance', ascending=False)
+        print("Top 5 Feature Importances:")
+        print(feature_importance.head())
+
+joblib.dump(scaler, 'scaler.pkl')
+joblib.dump(le, 'label_encoder.pkl')
+
+# Deep Learning Model
+print("\nDeep Learning (PyTorch):")
+dl_model = WineClassifier(input_size=X_train_scaled.shape[1], num_classes=len(le.classes_))
+criterion = nn.CrossEntropyLoss()
+optimizer = torch.optim.Adam(dl_model.parameters(), lr=0.001)
+
+# Convert to tensors
+X_train_tensor = torch.tensor(X_train_scaled, dtype=torch.float32)
+y_train_tensor = torch.tensor(y_train, dtype=torch.long)
+X_test_tensor = torch.tensor(X_test_scaled, dtype=torch.float32)
+y_test_tensor = torch.tensor(y_test, dtype=torch.long)
+
+# Train
+epochs = 50
+for epoch in range(epochs):
+    dl_model.train()
+    optimizer.zero_grad()
+    outputs = dl_model(X_train_tensor)
+    loss = criterion(outputs, y_train_tensor)
+    loss.backward()
+    optimizer.step()
+
+# Evaluate
+dl_model.eval()
+with torch.no_grad():
+    outputs = dl_model(X_test_tensor)
+    _, y_pred_encoded = torch.max(outputs, 1)
+
+y_pred_encoded = y_pred_encoded.numpy()
+y_pred = le.inverse_transform(y_pred_encoded)
+y_test_original = le.inverse_transform(y_test)
+
+acc = accuracy_score(y_test_original, y_pred)
+print(f"Test Accuracy: {acc:.4f}")
+print(classification_report(y_test_original, y_pred, zero_division=0))
+
+# Save model
+torch.save(dl_model.state_dict(), 'deep_learning_model.pth')
+
+print("\nModels and preprocessors saved.")
+
+# Save the XGBoost model for quality (assuming it's the best)
+joblib.dump(best_model, 'wine_quality_model.pkl')
+
+print("Quality model saved as 'wine_quality_model.pkl'")
+
+# Additional Models for Taste, Alcohol Label, Flavor, Age
+additional_targets = {
+    'taste': 'classification',
+    'alcohol_label': 'classification',
+    'flavor': 'classification',
+    'age': 'regression'
+}
+
+for target_name, task in additional_targets.items():
+    print(f"\nTraining model for {target_name}:")
+    y_add = df[target_name]
+    
+    if task == 'classification':
+        le_add = LabelEncoder()
+        y_add_encoded = le_add.fit_transform(y_add)
+        X_train_add, X_test_add, y_train_add, y_test_add = train_test_split(X, y_add_encoded, test_size=0.2, random_state=42, stratify=y_add_encoded)
+        model_add = xgb.XGBClassifier(objective='multi:softmax', num_class=len(le_add.classes_), random_state=42)
+        model_add.fit(X_train_scaled, y_train_add)
+        y_pred_add = model_add.predict(X_test_scaled)
+        acc_add = accuracy_score(y_test_add, y_pred_add)
+        print(f"Accuracy for {target_name}: {acc_add:.4f}")
+        joblib.dump(model_add, f'{target_name}_model.pkl')
+        joblib.dump(le_add, f'{target_name}_encoder.pkl')
+    else:  # regression
+        X_train_add, X_test_add, y_train_add, y_test_add = train_test_split(X, y_add, test_size=0.2, random_state=42)
+        model_add = xgb.XGBRegressor(random_state=42)
+        model_add.fit(X_train_scaled, y_train_add)
+        y_pred_add = model_add.predict(X_test_scaled)
+        from sklearn.metrics import mean_squared_error
+        mse = mean_squared_error(y_test_add, y_pred_add)
+        print(f"MSE for {target_name}: {mse:.4f}")
+        joblib.dump(model_add, f'{target_name}_model.pkl')
+
+print("\nAll additional models saved.")

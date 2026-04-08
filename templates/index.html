@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wine Quality Prediction Platform</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --wine-color: #722f37;
+            --light-wine: #c9184a;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .navbar {
+            background-color: var(--wine-color) !important;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .nav-brand {
+            font-weight: bold;
+            font-size: 1.5rem;
+        }
+
+        .container-fluid {
+            padding: 30px 20px;
+        }
+
+        .card {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15);
+            margin-bottom: 20px;
+        }
+
+        .card-header {
+            background-color: var(--wine-color);
+            color: white;
+            border-radius: 15px 15px 0 0 !important;
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+
+        .btn-primary {
+            background-color: var(--light-wine);
+            border: none;
+            border-radius: 8px;
+            padding: 10px 30px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--wine-color);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        .tab-content {
+            background-color: white;
+            border-radius: 15px;
+            padding: 30px;
+        }
+
+        .nav-tabs .nav-link {
+            color: #666;
+            border-bottom: 3px solid transparent;
+            border-radius: 0;
+            font-weight: 500;
+        }
+
+        .nav-tabs .nav-link.active {
+            color: var(--wine-color);
+            border-bottom-color: var(--wine-color);
+            background-color: transparent;
+        }
+
+        .form-label {
+            font-weight: 600;
+            color: #333;
+            margin-top: 10px;
+        }
+
+        .form-control {
+            border-radius: 8px;
+            border: 2px solid #e0e0e0;
+            padding: 10px 15px;
+        }
+
+        .form-control:focus {
+            border-color: var(--light-wine);
+            box-shadow: 0 0 0 0.2rem rgba(201, 24, 74, 0.25);
+        }
+
+        .prediction-result {
+            background: linear-gradient(135deg, var(--wine-color) 0%, var(--light-wine) 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            font-size: 1.3rem;
+            font-weight: bold;
+            margin-top: 20px;
+        }
+
+        .metric-card {
+            background-color: #f8f9fa;
+            border-left: 4px solid var(--light-wine);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+
+        .metric-value {
+            font-size: 1.8rem;
+            color: var(--wine-color);
+            font-weight: bold;
+        }
+
+        .metric-label {
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        .upload-area {
+            border: 3px dashed var(--light-wine);
+            border-radius: 12px;
+            padding: 40px;
+            text-align: center;
+            background-color: #f9f5ff;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .upload-area:hover {
+            background-color: #f0e6ff;
+            border-color: var(--wine-color);
+        }
+
+        .title {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5rem;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .subtitle {
+            color: white;
+            text-align: center;
+            margin-top: -20px;
+            margin-bottom: 30px;
+            opacity: 0.9;
+        }
+    </style>
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container-fluid">
+            <span class="nav-brand">🍷 Wine Quality Prediction</span>
+        </div>
+    </nav>
+
+    <div class="container-fluid">
+        <h1 class="title">🍇 Wine Quality Prediction Platform</h1>
+        <p class="subtitle">Advanced ML Models for Wine Quality Assessment</p>
+
+        <div class="row">
+            <div class="col-lg-12">
+                <ul class="nav nav-tabs" role="tablist">
+                    <li class="nav-item">
+                        <a class="nav-link active" data-bs-toggle="tab" href="#predict">Single Prediction</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" data-bs-toggle="tab" href="#batch">Batch Prediction</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" data-bs-toggle="tab" href="#comparison">Model Comparison</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" data-bs-toggle="tab" href="#analytics">Analytics</a>
+                    </li>
+                </ul>
+
+                <div class="tab-content">
+                    <!-- Single Prediction Tab -->
+                    <div id="predict" class="tab-pane fade show active">
+                        <h2 class="mb-4">Single Wine Quality Prediction</h2>
+                        <div class="form-group">
+                            <label class="form-label">🍷 Wine Name/Label</label>
+                            <input type="text" class="form-control" id="wine_name"
+                                placeholder="Enter wine name or label" value="Premium Red Wine">
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="form-label">Fixed Acidity</label>
+                                    <input type="number" class="form-control" id="fixed_acidity" min="4.6" max="15.9"
+                                        value="7.4" step="0.1">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Volatile Acidity</label>
+                                    <input type="number" class="form-control" id="volatile_acidity" min="0.12"
+                                        max="1.58" value="0.52" step="0.01">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Citric Acid</label>
+                                    <input type="number" class="form-control" id="citric_acid" min="0" max="1"
+                                        value="0.27" step="0.01">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Residual Sugar</label>
+                                    <input type="number" class="form-control" id="residual_sugar" min="0.9" max="8.3"
+                                        value="2.5" step="0.1">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Chlorides</label>
+                                    <input type="number" class="form-control" id="chlorides" min="0.01" max="0.61"
+                                        value="0.08" step="0.01">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Free Sulfur Dioxide</label>
+                                    <input type="number" class="form-control" id="free_sulfur_dioxide" min="1" max="72"
+                                        value="15" step="1">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="form-label">Total Sulfur Dioxide</label>
+                                    <input type="number" class="form-control" id="total_sulfur_dioxide" min="6"
+                                        max="289" value="46" step="1">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Density</label>
+                                    <input type="number" class="form-control" id="density" min="0.990" max="1.004"
+                                        value="0.997" step="0.0001">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">pH</label>
+                                    <input type="number" class="form-control" id="ph" min="2.74" max="4.01" value="3.31"
+                                        step="0.01">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Sulphates</label>
+                                    <input type="number" class="form-control" id="sulphates" min="0.33" max="2"
+                                        value="0.66" step="0.01">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Alcohol</label>
+                                    <input type="number" class="form-control" id="alcohol" min="8.4" max="14.9"
+                                        value="10.4" step="0.1">
+                                </div>
+                            </div>
+                        </div>
+
+                        <button class="btn btn-primary btn-lg mt-4" onclick="singlePredict()">🔮 Predict
+                            Wine Characteristics</button>
+
+                        <div id="prediction-results" style="display:none;">
+                            <h3 class="mt-4">📊 Analysis for: <span id="wine-name-display"
+                                    style="color: var(--wine-color); font-weight: bold;">-</span></h3>
+                            <h4 style="color: #666; margin-top: 15px;">Wine Characteristics:</h4>
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="metric-card">
+                                        <div class="metric-label">Quality</div>
+                                        <div class="metric-value" id="quality-result">-</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="metric-card">
+                                        <div class="metric-label">Taste</div>
+                                        <div class="metric-value" id="taste-result">-</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="metric-card">
+                                        <div class="metric-label">Alcohol Label</div>
+                                        <div class="metric-value" id="alcohol-label-result">-</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row mt-3">
+                                <div class="col-md-6">
+                                    <div class="metric-card">
+                                        <div class="metric-label">Flavor</div>
+                                        <div class="metric-value" id="flavor-result">-</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="metric-card">
+                                        <div class="metric-label">Age (years)</div>
+                                        <div class="metric-value" id="age-result">-</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Batch Prediction Tab -->
+                    <div id="batch" class="tab-pane fade">
+                        <h2 class="mb-4">Batch CSV Prediction</h2>
+                        <p>Upload a CSV file with wine characteristics (must have the 11 feature columns)</p>
+                        <form id="batch-form" enctype="multipart/form-data">
+                            <div class="upload-area" onclick="document.getElementById('file-input').click()">
+                                <input type="file" id="file-input" name="file" accept=".csv" style="display:none;">
+                                <h5>📁 Click to upload CSV file</h5>
+                                <p style="color: #666;">or drag and drop</p>
+                                <p id="file-name" style="color: var(--wine-color); font-weight: bold;"></p>
+                            </div>
+                        </form>
+                        <button class="btn btn-primary btn-lg mt-4" onclick="batchPredict()">🔮 Predict Batch</button>
+
+                        <div id="batch-results" style="display:none;">
+                            <h3 class="mt-4">📊 Batch Prediction Results</h3>
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="metric-card">
+                                        <div class="metric-label">Total Samples</div>
+                                        <div class="metric-value" id="batch-total-samples">-</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="metric-card">
+                                        <div class="metric-label">Quality Range</div>
+                                        <div class="metric-value" id="batch-quality-range">-</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="metric-card">
+                                        <div class="metric-label">Average Age</div>
+                                        <div class="metric-value" id="batch-average-age">-</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <h4 class="mt-4">Prediction Visualizations</h4>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="card">
+                                        <div class="card-header">Bar Graph - Quality Distribution</div>
+                                        <div class="card-body">
+                                            <img src="" id="batch-bar-graph" class="img-fluid" alt="Batch Bar Graph">
+                                            <p id="batch-bar-summary" class="mt-3 text-muted"></p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="card">
+                                        <div class="card-header">Pie Chart - Quality Distribution</div>
+                                        <div class="card-body">
+                                            <img src="" id="batch-pie-chart" class="img-fluid" alt="Batch Pie Chart">
+                                            <p id="batch-pie-summary" class="mt-3 text-muted"></p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row mt-4">
+                                <div class="col-md-12">
+                                    <div class="card">
+                                        <div class="card-header">Scatter Plot - Alcohol vs Predicted Quality</div>
+                                        <div class="card-body">
+                                            <img src="" id="batch-scatter-plot" class="img-fluid"
+                                                alt="Batch Scatter Plot">
+                                            <p id="batch-scatter-summary" class="mt-3 text-muted"></p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="text-center mt-4">
+                                <a id="download-link" href="" class="btn btn-success">📥 Download Predictions CSV</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Model Comparison Tab -->
+                    <div id="comparison" class="tab-pane fade">
+                        <h2 class="mb-4">Model Performance Comparison</h2>
+                        <div id="comparison-content" style="padding: 20px;">
+                            <table class="table table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>Model</th>
+                                        <th>Algorithm</th>
+                                        <th>Test Accuracy</th>
+                                        <th>Best For</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td><strong>XGBoost</strong></td>
+                                        <td>Gradient Boosting</td>
+                                        <td><span class="badge bg-success">58.46%</span></td>
+                                        <td>Overall performance</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Logistic Regression</strong></td>
+                                        <td>Linear Classification</td>
+                                        <td><span class="badge bg-info">56.99%</span></td>
+                                        <td>Interpretability</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Naive Bayes</strong></td>
+                                        <td>Probabilistic</td>
+                                        <td><span class="badge bg-warning">53.31%</span></td>
+                                        <td>Fast inference</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Deep Learning</strong></td>
+                                        <td>Neural Network</td>
+                                        <td><span class="badge bg-secondary">54.78%</span></td>
+                                        <td>Complex patterns</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Analytics Tab -->
+                    <div id="analytics" class="tab-pane fade">
+                        <h2 class="mb-4">Dataset Analytics</h2>
+                        <div id="analytics-content">
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="metric-card">
+                                        <div class="metric-label">Total Samples</div>
+                                        <div class="metric-value" id="total-samples">-</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="metric-card">
+                                        <div class="metric-label">Features</div>
+                                        <div class="metric-value" id="feature-count">-</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="metric-card">
+                                        <div class="metric-label">Quality Range</div>
+                                        <div class="metric-value" id="quality-range">-</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <h3 class="mt-5">Data Visualizations</h3>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="card">
+                                        <div class="card-header">Bar Graph - Quality Distribution</div>
+                                        <div class="card-body">
+                                            <img src="" id="bar-graph" class="img-fluid" alt="Bar Graph">
+                                            <p id="bar-summary" class="mt-3 text-muted"></p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="card">
+                                        <div class="card-header">Line Graph - Alcohol vs Quality</div>
+                                        <div class="card-body">
+                                            <img src="" id="line-graph" class="img-fluid" alt="Line Graph">
+                                            <p id="line-summary" class="mt-3 text-muted"></p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row mt-4">
+                                <div class="col-md-6">
+                                    <div class="card">
+                                        <div class="card-header">Heatmap - Feature Correlations</div>
+                                        <div class="card-body">
+                                            <img src="" id="heatmap" class="img-fluid" alt="Heatmap">
+                                            <p id="heatmap-summary" class="mt-3 text-muted"></p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="card">
+                                        <div class="card-header">Pie Chart - Quality Distribution</div>
+                                        <div class="card-body">
+                                            <img src="" id="pie-chart" class="img-fluid" alt="Pie Chart">
+                                            <p id="pie-summary" class="mt-3 text-muted"></p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function singlePredict() {
+            const data = {
+                wine_name: document.getElementById('wine_name').value || 'Unknown Wine',
+                fixed_acidity: parseFloat(document.getElementById('fixed_acidity').value),
+                volatile_acidity: parseFloat(document.getElementById('volatile_acidity').value),
+                citric_acid: parseFloat(document.getElementById('citric_acid').value),
+                residual_sugar: parseFloat(document.getElementById('residual_sugar').value),
+                chlorides: parseFloat(document.getElementById('chlorides').value),
+                free_sulfur_dioxide: parseFloat(document.getElementById('free_sulfur_dioxide').value),
+                total_sulfur_dioxide: parseFloat(document.getElementById('total_sulfur_dioxide').value),
+                density: parseFloat(document.getElementById('density').value),
+                ph: parseFloat(document.getElementById('ph').value),
+                sulphates: parseFloat(document.getElementById('sulphates').value),
+                alcohol: parseFloat(document.getElementById('alcohol').value)
+            };
+
+            fetch('/predict', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            })
+                .then(r => r.json())
+                .then(result => {
+                    document.getElementById('wine-name-display').textContent = result.wine_name;
+                    document.getElementById('quality-result').textContent = result.quality;
+                    document.getElementById('taste-result').textContent = result.taste;
+                    document.getElementById('alcohol-label-result').textContent = result.alcohol_label;
+                    document.getElementById('flavor-result').textContent = result.flavor;
+                    document.getElementById('age-result').textContent = result.age;
+                    document.getElementById('prediction-results').style.display = 'block';
+                });
+        }
+
+        function batchPredict() {
+            const fileInput = document.getElementById('file-input');
+            if (!fileInput.files.length) {
+                alert('Please select a CSV file');
+                return;
+            }
+            const form = new FormData();
+            form.append('file', fileInput.files[0]);
+            fetch('/batch-predict', { method: 'POST', body: form })
+                .then(r => r.json())
+                .then(result => {
+                    // Update stats
+                    document.getElementById('batch-total-samples').textContent = result.stats.total_samples;
+                    document.getElementById('batch-quality-range').textContent = result.stats.quality_range;
+                    document.getElementById('batch-average-age').textContent = result.stats.average_age.toFixed(1);
+
+                    // Update graphs
+                    document.getElementById('batch-bar-graph').src = result.graphs.bar_graph;
+                    document.getElementById('batch-pie-chart').src = result.graphs.pie_chart;
+                    document.getElementById('batch-scatter-plot').src = result.graphs.scatter_plot;
+
+                    // Update summaries
+                    document.getElementById('batch-bar-summary').textContent = result.summaries.bar_graph;
+                    document.getElementById('batch-pie-summary').textContent = result.summaries.pie_chart;
+                    document.getElementById('batch-scatter-summary').textContent = result.summaries.scatter_plot;
+
+                    // Set download link
+                    document.getElementById('download-link').href = result.csv_download;
+
+                    // Show results
+                    document.getElementById('batch-results').style.display = 'block';
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('Error processing batch prediction. Please check your CSV file format.');
+                });
+        }
+
+        document.getElementById('file-input').addEventListener('change', function () {
+            document.getElementById('file-name').textContent = this.files[0].name;
+        });
+
+        window.addEventListener('load', function () {
+            fetch('/analytics')
+                .then(r => r.json())
+                .then(data => {
+                    document.getElementById('total-samples').textContent = data.total_samples;
+                    document.getElementById('feature-count').textContent = data.features;
+                    document.getElementById('quality-range').textContent = data.quality_range;
+                    document.getElementById('bar-graph').src = data.graphs.bar_graph;
+                    document.getElementById('line-graph').src = data.graphs.line_graph;
+                    document.getElementById('heatmap').src = data.graphs.heatmap;
+                    document.getElementById('pie-chart').src = data.graphs.pie_chart;
+                    document.getElementById('bar-summary').textContent = data.summaries.bar_graph;
+                    document.getElementById('line-summary').textContent = data.summaries.line_graph;
+                    document.getElementById('heatmap-summary').textContent = data.summaries.heatmap;
+                    document.getElementById('pie-summary').textContent = data.summaries.pie_chart;
+                });
+        });
+    </script>
+</body>
+
+</html>
